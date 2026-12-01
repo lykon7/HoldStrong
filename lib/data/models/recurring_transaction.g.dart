@@ -38,33 +38,43 @@ const RecurringTransactionSchema = CollectionSchema(
       name: r'fundUuid',
       type: IsarType.string,
     ),
-    r'isActive': PropertySchema(
+    r'instalmentCount': PropertySchema(
       id: 4,
+      name: r'instalmentCount',
+      type: IsarType.long,
+    ),
+    r'instalmentsPaid': PropertySchema(
+      id: 5,
+      name: r'instalmentsPaid',
+      type: IsarType.long,
+    ),
+    r'isActive': PropertySchema(
+      id: 6,
       name: r'isActive',
       type: IsarType.bool,
     ),
     r'lastGeneratedAt': PropertySchema(
-      id: 5,
+      id: 7,
       name: r'lastGeneratedAt',
       type: IsarType.dateTime,
     ),
     r'startAt': PropertySchema(
-      id: 6,
+      id: 8,
       name: r'startAt',
       type: IsarType.dateTime,
     ),
     r'title': PropertySchema(
-      id: 7,
+      id: 9,
       name: r'title',
       type: IsarType.string,
     ),
     r'type': PropertySchema(
-      id: 8,
+      id: 10,
       name: r'type',
       type: IsarType.long,
     ),
     r'uuid': PropertySchema(
-      id: 9,
+      id: 11,
       name: r'uuid',
       type: IsarType.string,
     )
@@ -156,12 +166,14 @@ void _recurringTransactionSerialize(
   writer.writeString(offsets[1], object.category);
   writer.writeLong(offsets[2], object.frequency);
   writer.writeString(offsets[3], object.fundUuid);
-  writer.writeBool(offsets[4], object.isActive);
-  writer.writeDateTime(offsets[5], object.lastGeneratedAt);
-  writer.writeDateTime(offsets[6], object.startAt);
-  writer.writeString(offsets[7], object.title);
-  writer.writeLong(offsets[8], object.type);
-  writer.writeString(offsets[9], object.uuid);
+  writer.writeLong(offsets[4], object.instalmentCount);
+  writer.writeLong(offsets[5], object.instalmentsPaid);
+  writer.writeBool(offsets[6], object.isActive);
+  writer.writeDateTime(offsets[7], object.lastGeneratedAt);
+  writer.writeDateTime(offsets[8], object.startAt);
+  writer.writeString(offsets[9], object.title);
+  writer.writeLong(offsets[10], object.type);
+  writer.writeString(offsets[11], object.uuid);
 }
 
 RecurringTransaction _recurringTransactionDeserialize(
@@ -176,12 +188,14 @@ RecurringTransaction _recurringTransactionDeserialize(
   object.frequency = reader.readLong(offsets[2]);
   object.fundUuid = reader.readStringOrNull(offsets[3]);
   object.id = id;
-  object.isActive = reader.readBool(offsets[4]);
-  object.lastGeneratedAt = reader.readDateTimeOrNull(offsets[5]);
-  object.startAt = reader.readDateTime(offsets[6]);
-  object.title = reader.readString(offsets[7]);
-  object.type = reader.readLong(offsets[8]);
-  object.uuid = reader.readString(offsets[9]);
+  object.instalmentCount = reader.readLongOrNull(offsets[4]);
+  object.instalmentsPaid = reader.readLongOrNull(offsets[5]);
+  object.isActive = reader.readBool(offsets[6]);
+  object.lastGeneratedAt = reader.readDateTimeOrNull(offsets[7]);
+  object.startAt = reader.readDateTime(offsets[8]);
+  object.title = reader.readString(offsets[9]);
+  object.type = reader.readLong(offsets[10]);
+  object.uuid = reader.readString(offsets[11]);
   return object;
 }
 
@@ -201,16 +215,20 @@ P _recurringTransactionDeserializeProp<P>(
     case 3:
       return (reader.readStringOrNull(offset)) as P;
     case 4:
-      return (reader.readBool(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 5:
-      return (reader.readDateTimeOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 6:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 7:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 8:
-      return (reader.readLong(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 9:
+      return (reader.readString(offset)) as P;
+    case 10:
+      return (reader.readLong(offset)) as P;
+    case 11:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1074,6 +1092,154 @@ extension RecurringTransactionQueryFilter on QueryBuilder<RecurringTransaction,
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentCountIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'instalmentCount',
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentCountIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'instalmentCount',
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentCountEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'instalmentCount',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentCountGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'instalmentCount',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentCountLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'instalmentCount',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentCountBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'instalmentCount',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentsPaidIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'instalmentsPaid',
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentsPaidIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'instalmentsPaid',
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentsPaidEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'instalmentsPaid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentsPaidGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'instalmentsPaid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentsPaidLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'instalmentsPaid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> instalmentsPaidBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'instalmentsPaid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
       QAfterFilterCondition> isActiveEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -1611,6 +1777,34 @@ extension RecurringTransactionQuerySortBy
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByInstalmentCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentCount', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByInstalmentCountDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentCount', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByInstalmentsPaid() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentsPaid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByInstalmentsPaidDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentsPaid', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
       sortByIsActive() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isActive', Sort.asc);
@@ -1768,6 +1962,34 @@ extension RecurringTransactionQuerySortThenBy
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByInstalmentCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentCount', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByInstalmentCountDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentCount', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByInstalmentsPaid() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentsPaid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByInstalmentsPaidDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'instalmentsPaid', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
       thenByIsActive() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isActive', Sort.asc);
@@ -1883,6 +2105,20 @@ extension RecurringTransactionQueryWhereDistinct
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
+      distinctByInstalmentCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'instalmentCount');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
+      distinctByInstalmentsPaid() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'instalmentsPaid');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
       distinctByIsActive() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'isActive');
@@ -1958,6 +2194,20 @@ extension RecurringTransactionQueryProperty on QueryBuilder<
       fundUuidProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'fundUuid');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, int?, QQueryOperations>
+      instalmentCountProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'instalmentCount');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, int?, QQueryOperations>
+      instalmentsPaidProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'instalmentsPaid');
     });
   }
 

@@ -14,6 +14,7 @@ import '../../domain/providers/expense_providers.dart';
 import '../../domain/providers/income_providers.dart';
 import '../../domain/providers/fund_providers.dart';
 import '../../domain/providers/recurring_transaction_providers.dart';
+import 'widgets/instalment_picker.dart';
 const _kIncomeGreen = Color(0xFF3DAA6E);
 const _kExpenseRed = AppColors.destructive;
 
@@ -1255,6 +1256,7 @@ class _AddIncomeSheetState extends ConsumerState<_AddIncomeSheet> {
   bool _saving = false;
   bool _isRecurring = false;
   RecurrenceFrequency _frequency = RecurrenceFrequency.monthly;
+  int? _instalmentCount;
 
   @override
   void initState() {
@@ -1286,7 +1288,9 @@ class _AddIncomeSheetState extends ConsumerState<_AddIncomeSheet> {
     final entry = IncomeEntry()
       ..uuid = _uuid.v4()
       ..amount = amount
-      ..source = source
+      ..source = _isRecurring && _instalmentCount != null
+          ? instalmentTitle(source, 1, _instalmentCount!)
+          : source
       ..category = _selectedCategory
       ..fundUuid = _selectedFundUuid
       ..loggedAt = _loggedAt;
@@ -1299,11 +1303,13 @@ class _AddIncomeSheetState extends ConsumerState<_AddIncomeSheet> {
         ..amount = amount
         ..title = source
         ..category = _selectedCategory
-      ..fundUuid = _selectedFundUuid
+        ..fundUuid = _selectedFundUuid
         ..startAt = _loggedAt
         ..lastGeneratedAt = _loggedAt
         ..frequency = _frequency.index
-        ..isActive = true;
+        ..isActive = true
+        ..instalmentCount = _instalmentCount
+        ..instalmentsPaid = _instalmentCount == null ? null : 1;
       await ref
           .read(recurringTransactionRepositoryProvider)
           .saveRecurring(recurring);
@@ -1405,167 +1411,61 @@ class _AddIncomeSheetState extends ConsumerState<_AddIncomeSheet> {
                     ?.copyWith(fontSize: 18, letterSpacing: 2)),
           ),
           const Divider(),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _QuickAddRow(
-                  presets: ref.watch(quickIncomesProvider),
-                  accent: _kIncomeGreen,
-                  onSelect: _applyQuick,
-                ),
-                const _SheetLabel('AMOUNT (LKR)'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _amountCtrl,
-                  focusNode: _amountFocus,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'Rajdhani',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 38,
-                    color: _kIncomeGreen,
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _QuickAddRow(
+                    presets: ref.watch(quickIncomesProvider),
+                    accent: _kIncomeGreen,
+                    onSelect: _applyQuick,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: '0',
-                    hintStyle: TextStyle(
+                  const _SheetLabel('AMOUNT (LKR)'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _amountCtrl,
+                    focusNode: _amountFocus,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                    ],
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
                       fontFamily: 'Rajdhani',
                       fontWeight: FontWeight.w700,
                       fontSize: 38,
-                      color: AppColors.textSecondary,
+                      color: _kIncomeGreen,
                     ),
-                    prefixText: 'RS  ',
-                    prefixStyle: TextStyle(
-                      fontFamily: 'Rajdhani',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 24,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('SOURCE'),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: sources.map((src) {
-                    final isSel = _sourceCtrl.text == src;
-                    return GestureDetector(
-                      onTap: () => setState(() => _sourceCtrl.text = src),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSel
-                              ? _kIncomeGreen.withOpacity(0.15)
-                              : AppColors.backgroundElevated,
-                          border: Border.all(
-                            color: isSel ? _kIncomeGreen : AppColors.cardBorder,
-                            width: isSel ? 1.5 : 1,
-                          ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                        child: Text(
-                          src,
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            letterSpacing: 2,
-                            fontWeight:
-                                isSel ? FontWeight.w500 : FontWeight.w400,
-                            color:
-                                isSel ? _kIncomeGreen : AppColors.textSecondary,
-                          ),
-                        ),
+                    decoration: const InputDecoration(
+                      hintText: '0',
+                      hintStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 38,
+                        color: AppColors.textSecondary,
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _sourceCtrl,
-                  textCapitalization: TextCapitalization.characters,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'or type a custom source...',
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const SizedBox(height: 20),
-                const _SheetLabel('CATEGORY'),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCategory,
-                  decoration: const InputDecoration(
-                    hintText: 'Select category (optional)',
-                  ),
-                  icon: const Icon(Icons.expand_more),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
-                  dropdownColor: AppColors.backgroundElevated,
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('None'),
-                    ),
-                    ...ref.watch(incomeCategoriesProvider).map((cat) {
-                      return DropdownMenuItem(
-                        value: cat,
-                        child: Text(cat),
-                      );
-                    }),
-                  ],
-                  onChanged: (value) => setState(() => _selectedCategory = value),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('ADD TO FUND'),
-                const SizedBox(height: 10),
-                if (accounts.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundElevated,
-                      border: Border.all(
-                        color: AppColors.destructive.withOpacity(0.4),
-                      ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: const Text(
-                      'No fund accounts yet. Go to FUNDS tab to create one first.',
-                      style: TextStyle(
-                        fontFamily: 'IBMPlexMono',
-                        fontSize: 11,
-                        color: AppColors.destructive,
+                      prefixText: 'RS  ',
+                      prefixStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                  )
-                else
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('SOURCE'),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: accounts.map((acc) {
-                      final isSel = _selectedFundUuid == acc.uuid;
+                    children: sources.map((src) {
+                      final isSel = _sourceCtrl.text == src;
                       return GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedFundUuid = acc.uuid),
+                        onTap: () => setState(() => _sourceCtrl.text = src),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
                           padding: const EdgeInsets.symmetric(
@@ -1574,115 +1474,52 @@ class _AddIncomeSheetState extends ConsumerState<_AddIncomeSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: isSel
-                                ? const Color(0xFF4A90D9).withOpacity(0.15)
+                                ? _kIncomeGreen.withOpacity(0.15)
                                 : AppColors.backgroundElevated,
                             border: Border.all(
-                              color: isSel
-                                  ? const Color(0xFF4A90D9)
-                                  : AppColors.cardBorder,
+                              color: isSel ? _kIncomeGreen : AppColors.cardBorder,
                               width: isSel ? 1.5 : 1,
                             ),
                             borderRadius: BorderRadius.circular(2),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.savings_outlined,
-                                size: 12,
-                                color: isSel
-                                    ? const Color(0xFF4A90D9)
-                                    : AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                acc.name,
-                                style: TextStyle(
-                                  fontFamily: 'IBMPlexMono',
-                                  fontSize: 12,
-                                  letterSpacing: 1,
-                                  color: isSel
-                                      ? const Color(0xFF4A90D9)
-                                      : AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            src,
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              letterSpacing: 2,
+                              fontWeight:
+                                  isSel ? FontWeight.w500 : FontWeight.w400,
+                              color:
+                                  isSel ? _kIncomeGreen : AppColors.textSecondary,
+                            ),
                           ),
                         ),
                       );
                     }).toList(),
                   ),
-                const SizedBox(height: 20),
-                const _SheetLabel('DATE & TIME'),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: _pickDateTime,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _sourceCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundSurface,
-                      border: Border.all(color: AppColors.accentBlue),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.access_time_outlined,
-                            size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 10),
-                        Text(
-                          dateFmt.format(_loggedAt),
-                          style: const TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const Spacer(),
-                        const Text(
-                          'CHANGE',
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 9,
-                            letterSpacing: 1.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    decoration: const InputDecoration(
+                      hintText: 'or type a custom source...',
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const _SheetLabel('RECURRING'),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Switch(
-                      value: _isRecurring,
-                      onChanged: (value) =>
-                          setState(() => _isRecurring = value),
-                      activeThumbColor: _kIncomeGreen,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _isRecurring ? 'REPEATS' : 'ONE-TIME',
-                      style: const TextStyle(
-                        fontFamily: 'IBMPlexMono',
-                        fontSize: 11,
-                        letterSpacing: 1,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                if (_isRecurring) ...[
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<RecurrenceFrequency>(
-                    initialValue: _frequency,
+                  const SizedBox(height: 20),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('CATEGORY'),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedCategory,
                     decoration: const InputDecoration(
-                      hintText: 'Frequency',
+                      hintText: 'Select category (optional)',
                     ),
                     icon: const Icon(Icons.expand_more),
                     style: const TextStyle(
@@ -1690,35 +1527,228 @@ class _AddIncomeSheetState extends ConsumerState<_AddIncomeSheet> {
                       fontSize: 12,
                       color: AppColors.textPrimary,
                     ),
-                    items: RecurrenceFrequency.values.map((freq) {
-                      return DropdownMenuItem(
-                        value: freq,
-                        child: Text(freq.label),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _frequency = value);
-                    },
+                    dropdownColor: AppColors.backgroundElevated,
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('None'),
+                      ),
+                      ...ref.watch(incomeCategoriesProvider).map((cat) {
+                        return DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) => setState(() => _selectedCategory = value),
                   ),
-                ],
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: (_saving || !canSave) ? null : _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: _kIncomeGreen),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.backgroundPrimary,
+                  const SizedBox(height: 20),
+                  const _SheetLabel('ADD TO FUND'),
+                  const SizedBox(height: 10),
+                  if (accounts.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundElevated,
+                        border: Border.all(
+                          color: AppColors.destructive.withOpacity(0.4),
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: const Text(
+                        'No fund accounts yet. Go to FUNDS tab to create one first.',
+                        style: TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 11,
+                          color: AppColors.destructive,
+                        ),
+                      ),
+                    )
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: accounts.map((acc) {
+                        final isSel = _selectedFundUuid == acc.uuid;
+                        return GestureDetector(
+                          onTap: () =>
+                              setState(() => _selectedFundUuid = acc.uuid),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSel
+                                  ? const Color(0xFF4A90D9).withOpacity(0.15)
+                                  : AppColors.backgroundElevated,
+                              border: Border.all(
+                                color: isSel
+                                    ? const Color(0xFF4A90D9)
+                                    : AppColors.cardBorder,
+                                width: isSel ? 1.5 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.savings_outlined,
+                                  size: 12,
+                                  color: isSel
+                                      ? const Color(0xFF4A90D9)
+                                      : AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  acc.name,
+                                  style: TextStyle(
+                                    fontFamily: 'IBMPlexMono',
+                                    fontSize: 12,
+                                    letterSpacing: 1,
+                                    color: isSel
+                                        ? const Color(0xFF4A90D9)
+                                        : AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        )
-                      : const Text('CONFIRM'),
-                ),
-                const SizedBox(height: 8),
-              ],
+                        );
+                      }).toList(),
+                    ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('DATE & TIME'),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: _pickDateTime,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundSurface,
+                        border: Border.all(color: AppColors.accentBlue),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.access_time_outlined,
+                              size: 14, color: AppColors.textSecondary),
+                          const SizedBox(width: 10),
+                          Text(
+                            dateFmt.format(_loggedAt),
+                            style: const TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const Spacer(),
+                          const Text(
+                            'CHANGE',
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 9,
+                              letterSpacing: 1.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const _SheetLabel('RECURRING'),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Switch(
+                        value: _isRecurring,
+                        onChanged: (value) =>
+                            setState(() => _isRecurring = value),
+                        activeThumbColor: _kIncomeGreen,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _isRecurring ? 'REPEATS' : 'ONE-TIME',
+                        style: const TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 11,
+                          letterSpacing: 1,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_isRecurring) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<RecurrenceFrequency>(
+                      initialValue: _frequency,
+                      decoration: const InputDecoration(
+                        hintText: 'Frequency',
+                      ),
+                      icon: const Icon(Icons.expand_more),
+                      style: const TextStyle(
+                        fontFamily: 'IBMPlexMono',
+                        fontSize: 12,
+                        color: AppColors.textPrimary,
+                      ),
+                      items: RecurrenceFrequency.values.map((freq) {
+                        return DropdownMenuItem(
+                          value: freq,
+                          child: Text(freq.label),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _frequency = value);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const _SheetLabel('INSTALMENTS'),
+                    const SizedBox(height: 8),
+                    InstalmentPicker(
+                      value: _instalmentCount,
+                      accent: _kIncomeGreen,
+                      onChanged: (n) => setState(() => _instalmentCount = n),
+                    ),
+                    if (_instalmentCount != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'THIS IS 1 OF $_instalmentCount. '
+                        '${_instalmentCount! - 1} MORE WILL BE LOGGED '
+                        '${_frequency.label.toUpperCase()}, THEN IT STOPS.',
+                        style: const TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 10,
+                          letterSpacing: 0.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: (_saving || !canSave) ? null : _save,
+                    style: ElevatedButton.styleFrom(backgroundColor: _kIncomeGreen),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.backgroundPrimary,
+                            ),
+                          )
+                        : const Text('CONFIRM'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
           ),
         ],
@@ -1858,244 +1888,246 @@ class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
                     ?.copyWith(fontSize: 18, letterSpacing: 2)),
           ),
           const Divider(),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _SheetLabel('AMOUNT (LKR)'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _amountCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'Rajdhani',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 38,
-                    color: _kIncomeGreen,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: '0',
-                    hintStyle: TextStyle(
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SheetLabel('AMOUNT (LKR)'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _amountCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                    ],
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
                       fontFamily: 'Rajdhani',
                       fontWeight: FontWeight.w700,
                       fontSize: 38,
-                      color: AppColors.textSecondary,
+                      color: _kIncomeGreen,
                     ),
-                    prefixText: 'RS  ',
-                    prefixStyle: TextStyle(
-                      fontFamily: 'Rajdhani',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 24,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('SOURCE'),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: sources.map((src) {
-                    final isSel = _sourceCtrl.text == src;
-                    return GestureDetector(
-                      onTap: () => setState(() => _sourceCtrl.text = src),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSel
-                              ? _kIncomeGreen.withOpacity(0.15)
-                              : AppColors.backgroundElevated,
-                          border: Border.all(
-                            color: isSel ? _kIncomeGreen : AppColors.cardBorder,
-                            width: isSel ? 1.5 : 1,
-                          ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                        child: Text(
-                          src,
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            letterSpacing: 2,
-                            color: isSel
-                                ? _kIncomeGreen
-                                : AppColors.textSecondary,
-                          ),
-                        ),
+                    decoration: const InputDecoration(
+                      hintText: '0',
+                      hintStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 38,
+                        color: AppColors.textSecondary,
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _sourceCtrl,
-                  textCapitalization: TextCapitalization.characters,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'or type a custom source...',
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('CATEGORY'),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCategory,
-                  decoration: const InputDecoration(
-                    hintText: 'Select category (optional)',
-                  ),
-                  icon: const Icon(Icons.expand_more),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
-                  dropdownColor: AppColors.backgroundElevated,
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('None'),
+                      prefixText: 'RS  ',
+                      prefixStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                    ...ref.watch(incomeCategoriesProvider).map((cat) {
-                      return DropdownMenuItem(
-                        value: cat,
-                        child: Text(cat),
-                      );
-                    }),
-                  ],
-                  onChanged: (value) => setState(() => _selectedCategory = value),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('ADD TO FUND'),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: accounts.map((acc) {
-                    final isSel = _selectedFundUuid == acc.uuid;
-                    return GestureDetector(
-                      onTap: () =>
-                          setState(() => _selectedFundUuid = acc.uuid),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSel
-                              ? const Color(0xFF4A90D9).withOpacity(0.15)
-                              : AppColors.backgroundElevated,
-                          border: Border.all(
-                            color: isSel
-                                ? const Color(0xFF4A90D9)
-                                : AppColors.cardBorder,
-                            width: isSel ? 1.5 : 1,
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('SOURCE'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: sources.map((src) {
+                      final isSel = _sourceCtrl.text == src;
+                      return GestureDetector(
+                        onTap: () => setState(() => _sourceCtrl.text = src),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
                           ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.savings_outlined,
-                              size: 12,
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? _kIncomeGreen.withOpacity(0.15)
+                                : AppColors.backgroundElevated,
+                            border: Border.all(
+                              color: isSel ? _kIncomeGreen : AppColors.cardBorder,
+                              width: isSel ? 1.5 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          child: Text(
+                            src,
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              letterSpacing: 2,
                               color: isSel
-                                  ? const Color(0xFF4A90D9)
+                                  ? _kIncomeGreen
                                   : AppColors.textSecondary,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              acc.name,
-                              style: TextStyle(
-                                fontFamily: 'IBMPlexMono',
-                                fontSize: 12,
-                                letterSpacing: 1,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _sourceCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'or type a custom source...',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('CATEGORY'),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedCategory,
+                    decoration: const InputDecoration(
+                      hintText: 'Select category (optional)',
+                    ),
+                    icon: const Icon(Icons.expand_more),
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
+                    dropdownColor: AppColors.backgroundElevated,
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('None'),
+                      ),
+                      ...ref.watch(incomeCategoriesProvider).map((cat) {
+                        return DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) => setState(() => _selectedCategory = value),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('ADD TO FUND'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: accounts.map((acc) {
+                      final isSel = _selectedFundUuid == acc.uuid;
+                      return GestureDetector(
+                        onTap: () =>
+                            setState(() => _selectedFundUuid = acc.uuid),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? const Color(0xFF4A90D9).withOpacity(0.15)
+                                : AppColors.backgroundElevated,
+                            border: Border.all(
+                              color: isSel
+                                  ? const Color(0xFF4A90D9)
+                                  : AppColors.cardBorder,
+                              width: isSel ? 1.5 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.savings_outlined,
+                                size: 12,
                                 color: isSel
                                     ? const Color(0xFF4A90D9)
                                     : AppColors.textSecondary,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Text(
+                                acc.name,
+                                style: TextStyle(
+                                  fontFamily: 'IBMPlexMono',
+                                  fontSize: 12,
+                                  letterSpacing: 1,
+                                  color: isSel
+                                      ? const Color(0xFF4A90D9)
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('DATE & TIME'),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: _pickDateTime,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('DATE & TIME'),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: _pickDateTime,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundSurface,
-                      border: Border.all(color: AppColors.accentBlue),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.access_time_outlined,
-                            size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 10),
-                        Text(
-                          dateFmt.format(_loggedAt),
-                          style: const TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundSurface,
+                        border: Border.all(color: AppColors.accentBlue),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.access_time_outlined,
+                              size: 14, color: AppColors.textSecondary),
+                          const SizedBox(width: 10),
+                          Text(
+                            dateFmt.format(_loggedAt),
+                            style: const TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
-                        ),
-                        const Spacer(),
-                        const Text(
-                          'CHANGE',
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 9,
-                            letterSpacing: 1.5,
-                            color: AppColors.textSecondary,
+                          const Spacer(),
+                          const Text(
+                            'CHANGE',
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 9,
+                              letterSpacing: 1.5,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: (_saving || !canSave) ? null : _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: _kIncomeGreen),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.backgroundPrimary,
-                          ),
-                        )
-                      : const Text('SAVE CHANGES'),
-                ),
-                const SizedBox(height: 8),
-              ],
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: (_saving || !canSave) ? null : _save,
+                    style: ElevatedButton.styleFrom(backgroundColor: _kIncomeGreen),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.backgroundPrimary,
+                            ),
+                          )
+                        : const Text('SAVE CHANGES'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
           ),
         ],
@@ -2125,6 +2157,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
   bool _saving = false;
   bool _isRecurring = false;
   RecurrenceFrequency _frequency = RecurrenceFrequency.monthly;
+  int? _instalmentCount;
 
   @override
   void initState() {
@@ -2158,7 +2191,9 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
     final entry = ExpenseEntry()
       ..uuid = _uuid.v4()
       ..amount = amount
-      ..purpose = purpose
+      ..purpose = _isRecurring && _instalmentCount != null
+          ? instalmentTitle(purpose, 1, _instalmentCount!)
+          : purpose
       ..category = _selectedCategory
       ..fundUuid = _selectedFundUuid
       ..loggedAt = _loggedAt;
@@ -2172,11 +2207,13 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
         ..amount = amount
         ..title = purpose
         ..category = _selectedCategory
-      ..fundUuid = _selectedFundUuid
+        ..fundUuid = _selectedFundUuid
         ..startAt = _loggedAt
         ..lastGeneratedAt = _loggedAt
         ..frequency = _frequency.index
-        ..isActive = true;
+        ..isActive = true
+        ..instalmentCount = _instalmentCount
+        ..instalmentsPaid = _instalmentCount == null ? null : 1;
       await ref
           .read(recurringTransactionRepositoryProvider)
           .saveRecurring(recurring);
@@ -2289,242 +2326,73 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
             ),
           ),
           const Divider(),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _QuickAddRow(
-                  presets: ref.watch(quickExpensesProvider),
-                  accent: const Color(0xFF4A90D9),
-                  onSelect: _applyQuick,
-                ),
-                const _SheetLabel('AMOUNT (LKR)'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _amountCtrl,
-                  focusNode: _amountFocus,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                  ],
-                  style: const TextStyle(
-                    fontFamily: 'Rajdhani',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 38,
-                    color: AppColors.accentGold,
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _QuickAddRow(
+                    presets: ref.watch(quickExpensesProvider),
+                    accent: const Color(0xFF4A90D9),
+                    onSelect: _applyQuick,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: '0',
-                    hintStyle: TextStyle(
+                  const _SheetLabel('AMOUNT (LKR)'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _amountCtrl,
+                    focusNode: _amountFocus,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                    ],
+                    style: const TextStyle(
                       fontFamily: 'Rajdhani',
                       fontWeight: FontWeight.w700,
                       fontSize: 38,
-                      color: AppColors.textSecondary,
+                      color: AppColors.accentGold,
                     ),
-                    prefixText: 'RS  ',
-                    prefixStyle: TextStyle(
-                      fontFamily: 'Rajdhani',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 24,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('PURPOSE'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _purposeCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Lunch, Transport, Groceries...',
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('CATEGORY'),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCategory,
-                  decoration: const InputDecoration(
-                    hintText: 'Select category (optional)',
-                  ),
-                  icon: const Icon(Icons.expand_more),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
-                  dropdownColor: AppColors.backgroundElevated,
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('None'),
-                    ),
-                    ...ref.watch(expenseCategoriesProvider).map((cat) {
-                      return DropdownMenuItem(
-                        value: cat,
-                        child: Text(cat),
-                      );
-                    }),
-                  ],
-                  onChanged: (value) => setState(() => _selectedCategory = value),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('PAY FROM FUND'),
-                const SizedBox(height: 10),
-                if (accounts.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundElevated,
-                      border: Border.all(
-                        color: AppColors.destructive.withOpacity(0.4),
+                    decoration: const InputDecoration(
+                      hintText: '0',
+                      hintStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 38,
+                        color: AppColors.textSecondary,
                       ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: const Text(
-                      'No fund accounts yet. Go to FUNDS tab to create one first.',
-                      style: TextStyle(
-                        fontFamily: 'IBMPlexMono',
-                        fontSize: 11,
-                        color: AppColors.destructive,
-                      ),
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: accounts.map((acc) {
-                      final isSel = _selectedFundUuid == acc.uuid;
-                      return GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedFundUuid = acc.uuid),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSel
-                                ? const Color(0xFF4A90D9).withOpacity(0.15)
-                                : AppColors.backgroundElevated,
-                            border: Border.all(
-                              color: isSel
-                                  ? const Color(0xFF4A90D9)
-                                  : AppColors.cardBorder,
-                              width: isSel ? 1.5 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.savings_outlined,
-                                size: 12,
-                                color: isSel
-                                    ? const Color(0xFF4A90D9)
-                                    : AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                acc.name,
-                                style: TextStyle(
-                                  fontFamily: 'IBMPlexMono',
-                                  fontSize: 12,
-                                  letterSpacing: 1,
-                                  color: isSel
-                                      ? const Color(0xFF4A90D9)
-                                      : AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                const SizedBox(height: 20),
-                const _SheetLabel('DATE & TIME'),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: _pickDateTime,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundSurface,
-                      border: Border.all(color: AppColors.accentBlue),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.access_time_outlined,
-                            size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 10),
-                        Text(
-                          dateFmt.format(_loggedAt),
-                          style: const TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const Spacer(),
-                        const Text(
-                          'CHANGE',
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 9,
-                            letterSpacing: 1.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const _SheetLabel('RECURRING'),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Switch(
-                      value: _isRecurring,
-                      onChanged: (value) =>
-                          setState(() => _isRecurring = value),
-                      activeThumbColor: AppColors.accentGold,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _isRecurring ? 'REPEATS' : 'ONE-TIME',
-                      style: const TextStyle(
-                        fontFamily: 'IBMPlexMono',
-                        fontSize: 11,
-                        letterSpacing: 1,
+                      prefixText: 'RS  ',
+                      prefixStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
                         color: AppColors.textSecondary,
                       ),
                     ),
-                  ],
-                ),
-                if (_isRecurring) ...[
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('PURPOSE'),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<RecurrenceFrequency>(
-                    initialValue: _frequency,
+                  TextField(
+                    controller: _purposeCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                    ),
                     decoration: const InputDecoration(
-                      hintText: 'Frequency',
+                      hintText: 'e.g. Lunch, Transport, Groceries...',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('CATEGORY'),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedCategory,
+                    decoration: const InputDecoration(
+                      hintText: 'Select category (optional)',
                     ),
                     icon: const Icon(Icons.expand_more),
                     style: const TextStyle(
@@ -2532,34 +2400,227 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                       fontSize: 12,
                       color: AppColors.textPrimary,
                     ),
-                    items: RecurrenceFrequency.values.map((freq) {
-                      return DropdownMenuItem(
-                        value: freq,
-                        child: Text(freq.label),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _frequency = value);
-                    },
+                    dropdownColor: AppColors.backgroundElevated,
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('None'),
+                      ),
+                      ...ref.watch(expenseCategoriesProvider).map((cat) {
+                        return DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) => setState(() => _selectedCategory = value),
                   ),
-                ],
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: (_saving || !canSave) ? null : _save,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.backgroundPrimary,
+                  const SizedBox(height: 20),
+                  const _SheetLabel('PAY FROM FUND'),
+                  const SizedBox(height: 10),
+                  if (accounts.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundElevated,
+                        border: Border.all(
+                          color: AppColors.destructive.withOpacity(0.4),
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: const Text(
+                        'No fund accounts yet. Go to FUNDS tab to create one first.',
+                        style: TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 11,
+                          color: AppColors.destructive,
+                        ),
+                      ),
+                    )
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: accounts.map((acc) {
+                        final isSel = _selectedFundUuid == acc.uuid;
+                        return GestureDetector(
+                          onTap: () =>
+                              setState(() => _selectedFundUuid = acc.uuid),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSel
+                                  ? const Color(0xFF4A90D9).withOpacity(0.15)
+                                  : AppColors.backgroundElevated,
+                              border: Border.all(
+                                color: isSel
+                                    ? const Color(0xFF4A90D9)
+                                    : AppColors.cardBorder,
+                                width: isSel ? 1.5 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.savings_outlined,
+                                  size: 12,
+                                  color: isSel
+                                      ? const Color(0xFF4A90D9)
+                                      : AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  acc.name,
+                                  style: TextStyle(
+                                    fontFamily: 'IBMPlexMono',
+                                    fontSize: 12,
+                                    letterSpacing: 1,
+                                    color: isSel
+                                        ? const Color(0xFF4A90D9)
+                                        : AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        )
-                      : const Text('CONFIRM'),
-                ),
-                const SizedBox(height: 8),
-              ],
+                        );
+                      }).toList(),
+                    ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('DATE & TIME'),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: _pickDateTime,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundSurface,
+                        border: Border.all(color: AppColors.accentBlue),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.access_time_outlined,
+                              size: 14, color: AppColors.textSecondary),
+                          const SizedBox(width: 10),
+                          Text(
+                            dateFmt.format(_loggedAt),
+                            style: const TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const Spacer(),
+                          const Text(
+                            'CHANGE',
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 9,
+                              letterSpacing: 1.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const _SheetLabel('RECURRING'),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Switch(
+                        value: _isRecurring,
+                        onChanged: (value) =>
+                            setState(() => _isRecurring = value),
+                        activeThumbColor: AppColors.accentGold,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _isRecurring ? 'REPEATS' : 'ONE-TIME',
+                        style: const TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 11,
+                          letterSpacing: 1,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_isRecurring) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<RecurrenceFrequency>(
+                      initialValue: _frequency,
+                      decoration: const InputDecoration(
+                        hintText: 'Frequency',
+                      ),
+                      icon: const Icon(Icons.expand_more),
+                      style: const TextStyle(
+                        fontFamily: 'IBMPlexMono',
+                        fontSize: 12,
+                        color: AppColors.textPrimary,
+                      ),
+                      items: RecurrenceFrequency.values.map((freq) {
+                        return DropdownMenuItem(
+                          value: freq,
+                          child: Text(freq.label),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _frequency = value);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const _SheetLabel('INSTALMENTS'),
+                    const SizedBox(height: 8),
+                    InstalmentPicker(
+                      value: _instalmentCount,
+                      accent: _kExpenseRed,
+                      onChanged: (n) => setState(() => _instalmentCount = n),
+                    ),
+                    if (_instalmentCount != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'THIS IS 1 OF $_instalmentCount. '
+                        '${_instalmentCount! - 1} MORE WILL BE LOGGED '
+                        '${_frequency.label.toUpperCase()}, THEN IT STOPS.',
+                        style: const TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 10,
+                          letterSpacing: 0.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: (_saving || !canSave) ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.backgroundPrimary,
+                            ),
+                          )
+                        : const Text('CONFIRM'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
           ),
         ],
@@ -2702,224 +2763,226 @@ class _EditExpenseSheetState extends ConsumerState<_EditExpenseSheet> {
                     ?.copyWith(fontSize: 18, letterSpacing: 2)),
           ),
           const Divider(),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _SheetLabel('AMOUNT (LKR)'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _amountCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'Rajdhani',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 38,
-                    color: AppColors.accentGold,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: '0',
-                    hintStyle: TextStyle(
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SheetLabel('AMOUNT (LKR)'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _amountCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                    ],
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
                       fontFamily: 'Rajdhani',
                       fontWeight: FontWeight.w700,
                       fontSize: 38,
-                      color: AppColors.textSecondary,
+                      color: AppColors.accentGold,
                     ),
-                    prefixText: 'RS  ',
-                    prefixStyle: TextStyle(
-                      fontFamily: 'Rajdhani',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 24,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('PURPOSE'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _purposeCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Lunch, Transport, Groceries...',
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('CATEGORY'),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCategory,
-                  decoration: const InputDecoration(
-                    hintText: 'Select category (optional)',
-                  ),
-                  icon: const Icon(Icons.expand_more),
-                  style: const TextStyle(
-                    fontFamily: 'IBMPlexMono',
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
-                  dropdownColor: AppColors.backgroundElevated,
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('None'),
-                    ),
-                    ...ref.watch(expenseCategoriesProvider).map((cat) {
-                      return DropdownMenuItem(
-                        value: cat,
-                        child: Text(cat),
-                      );
-                    }),
-                  ],
-                  onChanged: (value) => setState(() => _selectedCategory = value),
-                ),
-                const SizedBox(height: 20),
-                const _SheetLabel('PAY FROM FUND'),
-                const SizedBox(height: 10),
-                if (accounts.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundElevated,
-                      border: Border.all(
-                        color: AppColors.destructive.withOpacity(0.4),
+                    decoration: const InputDecoration(
+                      hintText: '0',
+                      hintStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 38,
+                        color: AppColors.textSecondary,
                       ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: const Text(
-                      'No fund accounts yet.',
-                      style: TextStyle(
-                        fontFamily: 'IBMPlexMono',
-                        fontSize: 11,
-                        color: AppColors.destructive,
+                      prefixText: 'RS  ',
+                      prefixStyle: TextStyle(
+                        fontFamily: 'Rajdhani',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: accounts.map((acc) {
-                      final isSel = _selectedFundUuid == acc.uuid;
-                      return GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedFundUuid = acc.uuid),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSel
-                                ? const Color(0xFF4A90D9).withOpacity(0.15)
-                                : AppColors.backgroundElevated,
-                            border: Border.all(
-                              color: isSel
-                                  ? const Color(0xFF4A90D9)
-                                  : AppColors.cardBorder,
-                              width: isSel ? 1.5 : 1,
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('PURPOSE'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _purposeCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. Lunch, Transport, Groceries...',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('CATEGORY'),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedCategory,
+                    decoration: const InputDecoration(
+                      hintText: 'Select category (optional)',
+                    ),
+                    icon: const Icon(Icons.expand_more),
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
+                    dropdownColor: AppColors.backgroundElevated,
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('None'),
+                      ),
+                      ...ref.watch(expenseCategoriesProvider).map((cat) {
+                        return DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) => setState(() => _selectedCategory = value),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('PAY FROM FUND'),
+                  const SizedBox(height: 10),
+                  if (accounts.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundElevated,
+                        border: Border.all(
+                          color: AppColors.destructive.withOpacity(0.4),
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: const Text(
+                        'No fund accounts yet.',
+                        style: TextStyle(
+                          fontFamily: 'IBMPlexMono',
+                          fontSize: 11,
+                          color: AppColors.destructive,
+                        ),
+                      ),
+                    )
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: accounts.map((acc) {
+                        final isSel = _selectedFundUuid == acc.uuid;
+                        return GestureDetector(
+                          onTap: () =>
+                              setState(() => _selectedFundUuid = acc.uuid),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
                             ),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.savings_outlined,
-                                size: 12,
+                            decoration: BoxDecoration(
+                              color: isSel
+                                  ? const Color(0xFF4A90D9).withOpacity(0.15)
+                                  : AppColors.backgroundElevated,
+                              border: Border.all(
                                 color: isSel
                                     ? const Color(0xFF4A90D9)
-                                    : AppColors.textSecondary,
+                                    : AppColors.cardBorder,
+                                width: isSel ? 1.5 : 1,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                acc.name,
-                                style: TextStyle(
-                                  fontFamily: 'IBMPlexMono',
-                                  fontSize: 12,
-                                  letterSpacing: 1,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.savings_outlined,
+                                  size: 12,
                                   color: isSel
                                       ? const Color(0xFF4A90D9)
                                       : AppColors.textSecondary,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 6),
+                                Text(
+                                  acc.name,
+                                  style: TextStyle(
+                                    fontFamily: 'IBMPlexMono',
+                                    fontSize: 12,
+                                    letterSpacing: 1,
+                                    color: isSel
+                                        ? const Color(0xFF4A90D9)
+                                        : AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
+                  const SizedBox(height: 20),
+                  const _SheetLabel('DATE & TIME'),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: _pickDateTime,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundSurface,
+                        border: Border.all(color: AppColors.accentBlue),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.access_time_outlined,
+                              size: 14, color: AppColors.textSecondary),
+                          const SizedBox(width: 10),
+                          Text(
+                            dateFmt.format(_loggedAt),
+                            style: const TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const Spacer(),
+                          const Text(
+                            'CHANGE',
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 9,
+                              letterSpacing: 1.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                const SizedBox(height: 20),
-                const _SheetLabel('DATE & TIME'),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: _pickDateTime,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundSurface,
-                      border: Border.all(color: AppColors.accentBlue),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.access_time_outlined,
-                            size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 10),
-                        Text(
-                          dateFmt.format(_loggedAt),
-                          style: const TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const Spacer(),
-                        const Text(
-                          'CHANGE',
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 9,
-                            letterSpacing: 1.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: (_saving || !canSave) ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.backgroundPrimary,
+                            ),
+                          )
+                        : const Text('SAVE CHANGES'),
                   ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: (_saving || !canSave) ? null : _save,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.backgroundPrimary,
-                          ),
-                        )
-                      : const Text('SAVE CHANGES'),
-                ),
-                const SizedBox(height: 8),
-              ],
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
           ),
         ],

@@ -65,104 +65,117 @@ class RecurringTransactionRepository {
 
     await _isar.writeTxn(() async {
       for (final rule in recurring) {
-        final occurrences = _collectOccurrences(rule, current);
+        if (rule.isCompleted) {
+          rule.isActive = false;
+          await _isar.recurringTransactions.put(rule);
+          continue;
+        }
+
+        final occurrences = dueOccurrences(rule, current);
         if (occurrences.isEmpty) continue;
 
+        final total = rule.instalmentCount;
+        final paidBefore = rule.paidInstalments;
+        String titleFor(int i) => total == null
+            ? rule.title
+            : instalmentTitle(rule.title, paidBefore + i + 1, total);
+
         if (rule.type == RecurringTransactionType.income.index) {
-          final entries = occurrences
-              .map(
-                (time) => IncomeEntry()
-                  ..uuid = _uuid.v4()
-                  ..amount = rule.amount
-                  ..source = rule.title
-                  ..category = rule.category
-                  ..fundUuid = rule.fundUuid
-                  ..loggedAt = time,
-              )
-              .toList();
+          final entries = [
+            for (var i = 0; i < occurrences.length; i++)
+              IncomeEntry()
+                ..uuid = _uuid.v4()
+                ..amount = rule.amount
+                ..source = titleFor(i)
+                ..category = rule.category
+                ..fundUuid = rule.fundUuid
+                ..loggedAt = occurrences[i],
+          ];
           await _isar.incomeEntrys.putAll(entries);
         } else {
-          final entries = occurrences
-              .map(
-                (time) => ExpenseEntry()
-                  ..uuid = _uuid.v4()
-                  ..amount = rule.amount
-                  ..purpose = rule.title
-                  ..category = rule.category
-                  ..fundUuid = rule.fundUuid
-                  ..loggedAt = time,
-              )
-              .toList();
+          final entries = [
+            for (var i = 0; i < occurrences.length; i++)
+              ExpenseEntry()
+                ..uuid = _uuid.v4()
+                ..amount = rule.amount
+                ..purpose = titleFor(i)
+                ..category = rule.category
+                ..fundUuid = rule.fundUuid
+                ..loggedAt = occurrences[i],
+          ];
           await _isar.expenseEntrys.putAll(entries);
         }
 
         rule.lastGeneratedAt = occurrences.last;
+        if (total != null) {
+          rule.instalmentsPaid = paidBefore + occurrences.length;
+          if (rule.isCompleted) rule.isActive = false;
+        }
         await _isar.recurringTransactions.put(rule);
       }
     });
   }
+}
 
-  List<DateTime> _collectOccurrences(
-    RecurringTransaction rule,
-    DateTime now,
-  ) {
-    final occurrences = <DateTime>[];
-    if (!rule.isActive) return occurrences;
+/// Occurrences of [rule] that are due by [now] and not yet logged. A rule with
+/// a fixed number of instalments never yields more than it still owes.
+List<DateTime> dueOccurrences(RecurringTransaction rule, DateTime now) {
+  final occurrences = <DateTime>[];
+  if (!rule.isActive) return occurrences;
 
-    DateTime next;
-    if (rule.lastGeneratedAt == null) {
-      next = rule.startAt;
-    } else {
-      next = _addFrequency(rule.lastGeneratedAt!, rule.frequency);
-    }
+  final total = rule.instalmentCount;
+  final remaining = total == null ? null : total - rule.paidInstalments;
+  if (remaining != null && remaining <= 0) return occurrences;
 
-    if (next.isAfter(now)) return occurrences;
+  var next = rule.lastGeneratedAt == null
+      ? rule.startAt
+      : _addFrequency(rule.lastGeneratedAt!, rule.frequency);
 
-    while (!next.isAfter(now)) {
-      occurrences.add(next);
-      next = _addFrequency(next, rule.frequency);
-    }
-
-    return occurrences;
+  while (!next.isAfter(now)) {
+    if (remaining != null && occurrences.length >= remaining) break;
+    occurrences.add(next);
+    next = _addFrequency(next, rule.frequency);
   }
 
-  DateTime _addFrequency(DateTime from, int frequencyCode) {
-    final frequency = _frequencyFromCode(frequencyCode);
-    switch (frequency) {
-      case RecurrenceFrequency.daily:
-        return from.add(const Duration(days: 1));
-      case RecurrenceFrequency.weekly:
-        return from.add(const Duration(days: 7));
-      case RecurrenceFrequency.monthly:
-        return _addMonths(from, 1);
-      case RecurrenceFrequency.yearly:
-        return _addMonths(from, 12);
-    }
-  }
+  return occurrences;
+}
 
-  RecurrenceFrequency _frequencyFromCode(int code) {
-    if (code < 0 || code >= RecurrenceFrequency.values.length) {
-      return RecurrenceFrequency.monthly;
-    }
-    return RecurrenceFrequency.values[code];
+DateTime _addFrequency(DateTime from, int frequencyCode) {
+  final frequency = _frequencyFromCode(frequencyCode);
+  switch (frequency) {
+    case RecurrenceFrequency.daily:
+      return from.add(const Duration(days: 1));
+    case RecurrenceFrequency.weekly:
+      return from.add(const Duration(days: 7));
+    case RecurrenceFrequency.monthly:
+      return _addMonths(from, 1);
+    case RecurrenceFrequency.yearly:
+      return _addMonths(from, 12);
   }
+}
 
-  DateTime _addMonths(DateTime date, int months) {
-    final monthIndex = date.month - 1 + months;
-    final targetYear = date.year + (monthIndex ~/ 12);
-    final targetMonth = (monthIndex % 12) + 1;
-    final lastDayOfMonth = DateTime(targetYear, targetMonth + 1, 0).day;
-    final targetDay = date.day <= lastDayOfMonth ? date.day : lastDayOfMonth;
-
-    return DateTime(
-      targetYear,
-      targetMonth,
-      targetDay,
-      date.hour,
-      date.minute,
-      date.second,
-      date.millisecond,
-      date.microsecond,
-    );
+RecurrenceFrequency _frequencyFromCode(int code) {
+  if (code < 0 || code >= RecurrenceFrequency.values.length) {
+    return RecurrenceFrequency.monthly;
   }
+  return RecurrenceFrequency.values[code];
+}
+
+DateTime _addMonths(DateTime date, int months) {
+  final monthIndex = date.month - 1 + months;
+  final targetYear = date.year + (monthIndex ~/ 12);
+  final targetMonth = (monthIndex % 12) + 1;
+  final lastDayOfMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+  final targetDay = date.day <= lastDayOfMonth ? date.day : lastDayOfMonth;
+
+  return DateTime(
+    targetYear,
+    targetMonth,
+    targetDay,
+    date.hour,
+    date.minute,
+    date.second,
+    date.millisecond,
+    date.microsecond,
+  );
 }

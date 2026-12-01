@@ -55,4 +55,27 @@ class RecurringTransaction {
   late int frequency;
 
   bool isActive = true;
+
+  /// Total instalments in a fixed-length plan (e.g. buy-now-pay-later split
+  /// into 3, 4 or 6). Null means the rule repeats forever.
+  int? instalmentCount;
+
+  /// Instalments logged so far, including the first one logged when the rule
+  /// was created. Only meaningful when [instalmentCount] is set.
+  int? instalmentsPaid;
 }
+
+extension RecurringInstalments on RecurringTransaction {
+  bool get hasInstalments => instalmentCount != null;
+
+  int get paidInstalments => instalmentsPaid ?? 0;
+
+  /// True once every instalment of a fixed-length plan has been logged.
+  bool get isCompleted =>
+      instalmentCount != null && paidInstalments >= instalmentCount!;
+}
+
+/// Title for the [number]th of [total] instalments, e.g. "Daraz (2/4)".
+String instalmentTitle(String title, int number, int total) =>
+    '$title ($number/$total)';
+

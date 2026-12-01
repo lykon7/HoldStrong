@@ -174,6 +174,8 @@ extension RecurringTransactionBackup on RecurringTransaction {
         'lastGeneratedAt': lastGeneratedAt?.toIso8601String(),
         'frequency': frequency,
         'isActive': isActive,
+        'instalmentCount': instalmentCount,
+        'instalmentsPaid': instalmentsPaid,
       };
 }
 
@@ -190,7 +192,9 @@ RecurringTransaction recurringTransactionFromBackupJson(Map<String, dynamic> j) 
         ? DateTime.parse(j['lastGeneratedAt'] as String)
         : null
     ..frequency = j['frequency'] as int
-    ..isActive = j['isActive'] as bool? ?? true;
+    ..isActive = j['isActive'] as bool? ?? true
+    ..instalmentCount = j['instalmentCount'] as int?
+    ..instalmentsPaid = j['instalmentsPaid'] as int?;
 }
 
 // ─── JournalEntry ─────────────────────────────────────────────────────────────
