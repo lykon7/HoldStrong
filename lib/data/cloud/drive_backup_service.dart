@@ -51,6 +51,7 @@ class _AuthClient extends http.BaseClient {
 ///   transactions.csv                 (overwritten each run)
 ///   fund_accounts.csv                (overwritten each run)
 ///   transfers.csv                    (overwritten each run)
+///   recurring_transactions.csv       (overwritten each run)
 ///   daily/holdstrong_2026-11-20.json (newest N kept)
 ///   monthly/holdstrong_2026-11.json  (first backup of each month, never pruned)
 /// ```
@@ -113,6 +114,7 @@ class DriveBackupService {
       final csvBytes = utf8.encode(await backup.buildTransactionsCsv());
       final fundsCsvBytes = utf8.encode(await backup.buildFundAccountsCsv());
       final transfersCsvBytes = utf8.encode(await backup.buildTransfersCsv());
+      final recurringCsvBytes = utf8.encode(await backup.buildRecurringCsv());
 
       final root = await _ensureFolder(api, CloudBackupConfig.rootFolderName, 'root');
       final daily = await _ensureFolder(api, CloudBackupConfig.dailyFolderName, root);
@@ -127,6 +129,8 @@ class DriveBackupService {
           fundsCsvBytes, 'text/csv');
       await _upsert(api, CloudBackupConfig.transfersCsvFileName, root,
           transfersCsvBytes, 'text/csv');
+      await _upsert(api, CloudBackupConfig.recurringCsvFileName, root,
+          recurringCsvBytes, 'text/csv');
 
       // 2. Dated JSON — one per day (re-running on the same day replaces it).
       await _upsert(api, 'holdstrong_$day.json', daily, jsonBytes, 'application/json');

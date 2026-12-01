@@ -117,6 +117,15 @@ class RecurringTransactionRepository {
   }
 }
 
+/// When [rule] next logs an entry, ignoring whether that is already due.
+/// Null once a fixed-length plan has logged every instalment.
+DateTime? nextScheduledOccurrence(RecurringTransaction rule) {
+  if (rule.isCompleted) return null;
+  return rule.lastGeneratedAt == null
+      ? rule.startAt
+      : _addFrequency(rule.lastGeneratedAt!, rule.frequency);
+}
+
 /// Occurrences of [rule] that are due by [now] and not yet logged. A rule with
 /// a fixed number of instalments never yields more than it still owes.
 List<DateTime> dueOccurrences(RecurringTransaction rule, DateTime now) {

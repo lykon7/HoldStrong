@@ -19,6 +19,7 @@ import '../models/liability_item.dart';
 import '../models/account_transfer.dart';
 import '../models/todo_item.dart';
 import '../models/workout_entry.dart';
+import '../repositories/recurring_transaction_repository.dart';
 import 'backup_extensions.dart';
 
 const _kBackupVersion = 3;
@@ -236,6 +237,60 @@ class BackupService {
       funds: await _isar.fundAccounts.where().findAll(),
       transfers: await _isar.accountTransfers.where().findAll(),
     );
+  }
+
+  /// Every rule on the Recurring screen, including instalment progress for
+  /// fixed-length (buy now pay later) plans.
+  Future<String> buildRecurringCsv() async {
+    return recurringCsv(
+      funds: await _isar.fundAccounts.where().findAll(),
+      rules: await _isar.recurringTransactions.where().findAll(),
+    );
+  }
+
+  @visibleForTesting
+  static String recurringCsv({
+    required List<FundAccount> funds,
+    required List<RecurringTransaction> rules,
+  }) {
+    final names = {for (final f in funds) f.uuid: f.name};
+    final sorted = [...rules]..sort((a, b) => b.startAt.compareTo(a.startAt));
+    final buf = StringBuffer('\uFEFF')
+      ..writeln('title,type,amount,frequency,account,category,status,'
+          'instalments_total,instalments_paid,instalments_left,'
+          'start_at,last_logged_at,next_due,uuid');
+    for (final r in sorted) {
+      final type = r.type >= 0 && r.type < RecurringTransactionType.values.length
+          ? RecurringTransactionType.values[r.type].label
+          : '';
+      final frequency =
+          r.frequency >= 0 && r.frequency < RecurrenceFrequency.values.length
+              ? RecurrenceFrequency.values[r.frequency].label
+              : '';
+      final status = r.isCompleted
+          ? 'completed'
+          : r.isActive
+              ? 'active'
+              : 'paused';
+      final total = r.instalmentCount;
+      buf.writeln([
+        r.title,
+        type.toLowerCase(),
+        r.amount,
+        frequency.toLowerCase(),
+        names[r.fundUuid] ?? '',
+        r.category,
+        status,
+        total,
+        total == null ? null : r.paidInstalments,
+        total == null ? null : total - r.paidInstalments,
+        r.startAt.toIso8601String(),
+        r.lastGeneratedAt?.toIso8601String(),
+        r.isActive ? nextScheduledOccurrence(r)?.toIso8601String() : null,
+        r.uuid,
+      ].map(_csvCell).join(','));
+    }
+    return buf.toString();
   }
 
   @visibleForTesting
