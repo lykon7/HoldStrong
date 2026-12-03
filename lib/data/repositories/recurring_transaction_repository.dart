@@ -126,6 +126,54 @@ DateTime? nextScheduledOccurrence(RecurringTransaction rule) {
       : _addFrequency(rule.lastGeneratedAt!, rule.frequency);
 }
 
+enum RecurringSortOption {
+  nextDueSoonest('Next Due: Soonest First'),
+  nextDueLatest('Next Due: Latest First'),
+  valueHighToLow('Value: High to Low'),
+  valueLowToHigh('Value: Low to High');
+
+  const RecurringSortOption(this.label);
+  final String label;
+}
+
+/// [rules] ordered by [option], as a new list.
+///
+/// Sorting by next due date keeps active rules first, then paused ones, then
+/// completed plans (which have no next date). Ties keep their original order.
+List<RecurringTransaction> sortRecurring(
+  List<RecurringTransaction> rules,
+  RecurringSortOption option,
+) {
+  int group(RecurringTransaction r) => r.isCompleted ? 2 : (r.isActive ? 0 : 1);
+
+  int compare(RecurringTransaction a, RecurringTransaction b) {
+    switch (option) {
+      case RecurringSortOption.valueHighToLow:
+        return b.amount.compareTo(a.amount);
+      case RecurringSortOption.valueLowToHigh:
+        return a.amount.compareTo(b.amount);
+      case RecurringSortOption.nextDueSoonest:
+      case RecurringSortOption.nextDueLatest:
+        final byGroup = group(a).compareTo(group(b));
+        if (byGroup != 0) return byGroup;
+        final aNext = nextScheduledOccurrence(a);
+        final bNext = nextScheduledOccurrence(b);
+        if (aNext == null || bNext == null) return 0;
+        return option == RecurringSortOption.nextDueSoonest
+            ? aNext.compareTo(bNext)
+            : bNext.compareTo(aNext);
+    }
+  }
+
+  // List.sort is not stable, so break ties on the original position.
+  final indexed = rules.indexed.toList()
+    ..sort((a, b) {
+      final c = compare(a.$2, b.$2);
+      return c != 0 ? c : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, rule) in indexed) rule];
+}
+
 /// Occurrences of [rule] that are due by [now] and not yet logged. A rule with
 /// a fixed number of instalments never yields more than it still owes.
 List<DateTime> dueOccurrences(RecurringTransaction rule, DateTime now) {

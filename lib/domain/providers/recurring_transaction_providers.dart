@@ -12,3 +12,7 @@ final allRecurringTransactionsProvider =
     StreamProvider<List<RecurringTransaction>>((ref) {
   return ref.watch(recurringTransactionRepositoryProvider).watchAllRecurring();
 });
+
+final recurringSortOptionProvider = StateProvider<RecurringSortOption>(
+  (ref) => RecurringSortOption.nextDueSoonest,
+);

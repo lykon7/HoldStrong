@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme.dart';
 import '../../data/models/recurring_transaction.dart';
+import '../../data/repositories/recurring_transaction_repository.dart';
 import '../../domain/providers/fund_providers.dart';
 import '../../domain/providers/recurring_transaction_providers.dart';
 import '../../domain/providers/income_providers.dart';
@@ -19,6 +20,7 @@ class RecurringScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recurring = ref.watch(allRecurringTransactionsProvider);
+    final sortOption = ref.watch(recurringSortOptionProvider);
 
     return Scaffold(
       backgroundColor: AppColors.backgroundPrimary,
@@ -26,16 +28,41 @@ class RecurringScreen extends ConsumerWidget {
         title: const Text('RECURRING'),
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          PopupMenuButton<RecurringSortOption>(
+            icon: const Icon(Icons.sort, color: AppColors.textSecondary, size: 20),
+            tooltip: 'Sort',
+            color: AppColors.backgroundElevated,
+            initialValue: sortOption,
+            onSelected: (val) =>
+                ref.read(recurringSortOptionProvider.notifier).state = val,
+            itemBuilder: (context) => [
+              for (final option in RecurringSortOption.values)
+                PopupMenuItem(
+                  value: option,
+                  child: Text(
+                    option.label,
+                    style: const TextStyle(
+                      fontFamily: 'IBMPlexMono',
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
       body: recurring.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.accentGold),
         ),
         error: (e, _) => Center(child: Text('Error: $e')),
-        data: (rules) {
-          if (rules.isEmpty) {
+        data: (allRules) {
+          if (allRules.isEmpty) {
             return const _EmptyState();
           }
+          final rules = sortRecurring(allRules, sortOption);
 
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
