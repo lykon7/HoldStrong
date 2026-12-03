@@ -293,6 +293,56 @@ class BackupService {
     return buf.toString();
   }
 
+  /// Every liability entry (bills, subscriptions, loans, BNPL instalments),
+  /// soonest due date first, with the paying account's name resolved.
+  Future<String> buildLiabilitiesCsv() async {
+    return liabilitiesCsv(
+      funds: await _isar.fundAccounts.where().findAll(),
+      liabilities: await _isar.liabilityItems.where().findAll(),
+    );
+  }
+
+  @visibleForTesting
+  static String liabilitiesCsv({
+    required List<FundAccount> funds,
+    required List<LiabilityItem> liabilities,
+  }) {
+    final names = {for (final f in funds) f.uuid: f.name};
+    final sorted = [...liabilities]
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    final buf = StringBuffer('\uFEFF')
+      ..writeln('title,type,amount,due_date,status,recurring,frequency,'
+          'instalment,instalments_total,account,archived,notes,group_uuid,uuid');
+    for (final l in sorted) {
+      final type = l.type >= 0 && l.type < LiabilityType.values.length
+          ? LiabilityType.values[l.type].label
+          : '';
+      final freq = l.recurrenceFrequency;
+      final frequency = freq != null &&
+              freq >= 0 &&
+              freq < LiabilityFrequency.values.length
+          ? LiabilityFrequency.values[freq].label
+          : '';
+      buf.writeln([
+        l.title,
+        type.toLowerCase(),
+        l.amount,
+        l.dueDate.toIso8601String(),
+        l.isPaid ? 'paid' : 'unpaid',
+        l.isRecurring,
+        frequency.toLowerCase(),
+        l.instalmentNumber,
+        l.totalInstalments,
+        names[l.linkedFundUuid] ?? '',
+        l.isArchived,
+        l.notes,
+        l.groupUuid,
+        l.uuid,
+      ].map(_csvCell).join(','));
+    }
+    return buf.toString();
+  }
+
   @visibleForTesting
   static String fundAccountsCsv({
     required List<FundAccount> funds,

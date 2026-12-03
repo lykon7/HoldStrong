@@ -23,6 +23,7 @@ class CloudBackupConfig {
   static const String fundAccountsCsvFileName = 'fund_accounts.csv';
   static const String transfersCsvFileName = 'transfers.csv';
   static const String recurringCsvFileName = 'recurring_transactions.csv';
+  static const String liabilitiesCsvFileName = 'liabilities.csv';
 
   /// How many dated JSON backups to keep in the daily folder.
   static const int maxDailyBackups = 10;
